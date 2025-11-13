@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ product.name }} - Minimarket México{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="row">
+        <!-- Product Images -->
+        <div class="col-lg-6 mb-4">
+            <div class="card">
+                {% if product.image %}
+                    <img src="{{ product.image.url }}" class="card-img-top" alt="{{ product.name }}"
+                         id="main-product-image">
+                {% else %}
+                    <div class="card-img-top bg-light d-flex align-items-center justify-content-center"
+                         style="height: 400px;">
+                        <i class="fas fa-image fa-4x text-muted"></i>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Product Info -->
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body">
+                    <h1 class="card-title display-5 fw-bold mb-3">{{ product.name }}</h1>
+
+                    <!-- Price -->
+                    <div class="mb-3">
+                        <span class="product-price display-6">${{ product.price }}</span>
+                        {% if product.promotions.exists %}
+                            <span class="badge badge-discount ms-2">En Oferta</span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Stock Status -->
+                    <div class="mb-3">
+                        {% if product.stock > 0 %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-check-circle me-1"></i>En Stock ({{ product.stock }} disponibles)
+                            </span>
+                        {% else %}
+                            <span class="badge bg-danger">
+                                <i class="fas fa-times-circle me-1"></i>Agotado
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Product Details -->
+                    <div class="mb-4">
+                        <h5>Detalles del Producto</h5>
+                        <ul class="list-unstyled">
+                            <li><strong>Categoría:</strong> {{ product.category.name }}</li>
+                            <li><strong>Marca:</strong> {{ product.brand.name }}</li>
+                            <li><strong>Unidad:</strong> {{ product.unit }}</li>
+                            {% if product.weight %}
+                                <li><strong>Peso:</strong> {{ product.weight }} kg</li>
+                            {% endif %}
+                        </ul>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-4">
+                        <h5>Descripción</h5>
+                        <p class="text-muted">{{ product.description }}</p>
+                    </div>
+
+                    <!-- Add to Cart Form -->
+                    {% if user.is_authenticated and product.stock > 0 %}
+                    <form method="POST" action="{% url 'cart:add_to_cart' product.id %}" class="mb-4">
+                        {% csrf_token %}
+                        <div class="row align-items-end">
+                            <div class="col-md-4">
+                                <label for="quantity" class="form-label">Cantidad</label>
+                                <input type="number" name="quantity" id="quantity"
+                                       class="form-control" value="1" min="1" max="{{ product.stock }}" required>
+                            </div>
+                            <div class="col-md-8">
+                                <button type="submit" class="btn btn-success btn-lg w-100">
+                                    <i class="fas fa-cart-plus me-2"></i>Agregar al Carrito
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                    {% elif not user.is_authenticated %}
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <a href="{% url 'accounts:login' %}?next={{ request.path }}">Inicia sesión</a>
+                        para agregar productos al carrito.
+                    </div>
+                    {% endif %}
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-outline-primary" onclick="window.print()">
+                            <i class="fas fa-print me-1"></i>Imprimir
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="shareProduct()">
+                            <i class="fas fa-share me-1"></i>Compartir
+                        </button>
+                        {% if user.is_authenticated %}
+                            <form method="POST" action="#" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger">
+                                    <i class="fas fa-heart me-1"></i>Favorito
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Related Products -->
+    {% if related_products %}
+    <div class="row mt-5">
+        <div class="col-12">
+            <h3 class="mb-4">Productos Relacionados</h3>
+        </div>
+    </div>
+
+    <div class="row">
+        {% for related_product in related_products %}
+        <div class="col-lg-3 col-md-6 mb-4">
+            <div class="card product-card h-100">
+                {% if related_product.image %}
+                    <img src="{{ related_product.image.url }}" class="card-img-top" alt="{{ related_product.name }}">
+                {% else %}
+                    <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                        <i class="fas fa-image fa-3x text-muted"></i>
+                    </div>
+                {% endif %}
+
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title product-title">{{ related_product.name }}</h5>
+                    <p class="card-text text-muted small">{{ related_product.description|truncatechars:60 }}</p>
+
+                    <div class="mt-auto">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="product-price">${{ related_product.price }}</span>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'products:product_detail' related_product.id %}"
+                               class="btn btn-outline-primary flex-fill btn-sm">
+                                Ver Detalles
+                            </a>
+                            {% if user.is_authenticated %}
+                                <form method="POST" action="{% url 'cart:add_to_cart' related_product.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="fas fa-cart-plus"></i>
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function shareProduct() {
+    if (navigator.share) {
+        navigator.share({
+            title: '{{ product.name }}',
+            text: 'Mira este producto en Minimarket México',
+            url: window.location.href
+        });
+    } else {
+        // Fallback: copy to clipboard
+        navigator.clipboard.writeText(window.location.href).then(function() {
+            showToast('Enlace copiado al portapapeles', 'success');
+        });
+    }
+}
+
+// Update quantity validation
+document.getElementById('quantity').addEventListener('input', function() {
+    const max = parseInt(this.max);
+    const value = parseInt(this.value);
+
+    if (value > max) {
+        this.value = max;
+        showToast(`Máximo disponible: ${max} unidades`, 'warning');
+    }
+});
+</script>
+{% endblock %}

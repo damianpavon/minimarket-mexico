@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Productos - Minimarket México{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="display-4 fw-bold text-center">Nuestros Productos</h1>
+            <p class="lead text-center text-muted">Encuentra todo lo que necesitas</p>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="search-container mb-4">
+        <div class="row">
+            <div class="col-lg-8 mx-auto">
+                <form method="GET" class="mb-3">
+                    <div class="input-group">
+                        <input type="text" name="q" value="{{ search_query }}"
+                               class="form-control" placeholder="Buscar productos..." id="search-input">
+                        <button class="btn btn-primary" type="submit">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <form method="GET" class="d-inline">
+                            {% for key, value in request.GET.items %}
+                                {% if key != 'category' %}
+                                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                                {% endif %}
+                            {% endfor %}
+                            <select name="category" class="form-select" onchange="this.form.submit()">
+                                <option value="">Todas las categorías</option>
+                                {% for category in categories %}
+                                    <option value="{{ category.id }}" {% if current_category == category.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ category.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </div>
+                    <div class="col-md-4">
+                        <form method="GET" class="d-inline">
+                            {% for key, value in request.GET.items %}
+                                {% if key != 'brand' %}
+                                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                                {% endif %}
+                            {% endfor %}
+                            <select name="brand" class="form-select" onchange="this.form.submit()">
+                                <option value="">Todas las marcas</option>
+                                {% for brand in brands %}
+                                    <option value="{{ brand.id }}" {% if current_brand == brand.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ brand.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </div>
+                    <div class="col-md-4">
+                        <form method="GET" class="d-inline">
+                            {% for key, value in request.GET.items %}
+                                {% if key != 'sort' %}
+                                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                                {% endif %}
+                            {% endfor %}
+                            <select name="sort" class="form-select" onchange="this.form.submit()">
+                                <option value="">Ordenar por</option>
+                                <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Nombre A-Z</option>
+                                <option value="price_low" {% if sort_by == 'price_low' %}selected{% endif %}>Precio menor a mayor</option>
+                                <option value="price_high" {% if sort_by == 'price_high' %}selected{% endif %}>Precio mayor a menor</option>
+                                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Más recientes</option>
+                            </select>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Info -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <p class="text-muted">
+                {% if products %}
+                    Mostrando {{ products|length }} de {{ total_products }} productos
+                {% else %}
+                    No se encontraron productos
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Products Grid -->
+    <div class="row">
+        {% for product in products %}
+        <div class="col-xl-3 col-lg-4 col-md-6 mb-4">
+            <div class="card product-card h-100">
+                {% if product.image %}
+                    <img src="{{ product.image.url }}" class="card-img-top" alt="{{ product.name }}">
+                {% else %}
+                    <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                        <i class="fas fa-image fa-3x text-muted"></i>
+                    </div>
+                {% endif %}
+
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title product-title">{{ product.name }}</h5>
+                    <p class="card-text text-muted small">{{ product.description|truncatechars:80 }}</p>
+
+                    <div class="mt-auto">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="product-price">${{ product.price }}</span>
+                            {% if product.promotions.exists %}
+                                <span class="badge badge-discount">Oferta</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-2">
+                            <small class="text-muted">
+                                <i class="fas fa-box me-1"></i>{{ product.stock }} en stock
+                            </small>
+                            {% if product.stock < 10 %}
+                                <span class="badge bg-warning text-dark ms-2">Stock bajo</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'products:product_detail' product.id %}"
+                               class="btn btn-outline-primary flex-fill btn-sm">
+                                Ver Detalles
+                            </a>
+                            {% if user.is_authenticated %}
+                                <form method="POST" action="{% url 'cart:add_to_cart' product.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="fas fa-cart-plus"></i>
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-search fa-4x text-muted mb-3"></i>
+                <h3>No se encontraron productos</h3>
+                <p class="text-muted">Intenta con otros términos de búsqueda o filtros diferentes.</p>
+                <a href="{% url 'products:product_list' %}" class="btn btn-primary">
+                    Ver todos los productos
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if products and is_paginated %}
+    <nav aria-label="Navegación de productos" class="mt-5">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ num }}</a>
+                    </li>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% for key,value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle search input with debouncing
+    const searchInput = document.getElementById('search-input');
+    let searchTimeout;
+
+    searchInput.addEventListener('input', function() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            if (this.value.length >= 2) {
+                // Optional: Add AJAX search here
+            }
+        }, 300);
+    });
+});
+</script>
+{% endblock %}
