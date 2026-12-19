@@ -263,3 +263,8 @@ footer {
 ::-webkit-scrollbar-thumb:hover {
     background: #555;
 }
+
+/* Colores de la tienda */
+.bg-primary,.hero{background:#0f4c5c!important;color:#fff}.hero{padding:40px 24px;border-radius:12px}
+.btn-primary{background:#ffd23f;border-color:#ffd23f;color:#14202e}
+.btn-outline-primary{border-color:#0f4c5c;color:#0f4c5c}

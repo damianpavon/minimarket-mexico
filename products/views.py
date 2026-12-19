@@ -5,7 +5,7 @@ from .models import Product, Category, Brand
 
 def home_view(request):
     featured_products = Product.objects.filter(is_active=True)[:8]
-    categories = Category.objects.all()[:6]
+    categories = Category.objects.all()
     return render(request, 'products/home.html', {
         'featured_products': featured_products,
         'categories': categories,

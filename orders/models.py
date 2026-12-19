@@ -72,12 +72,7 @@ class Order(models.Model):
     def calculate_totals(self):
         """Calcula subtotal, envío y total"""
         self.subtotal = sum(item.total_price for item in self.items.all())
-        if self.delivery_type == 'delivery':
-            # Lógica simple de costo de envío basado en peso total
-            total_weight = sum(item.product.weight_volume * item.quantity for item in self.items.all())
-            self.shipping_cost = min(100, total_weight * 5)  # Ejemplo: $5 por kg, máximo $100
-        else:
-            self.shipping_cost = 0
+        self.shipping_cost = 0
         self.total = self.subtotal + self.shipping_cost
         self.save()
 

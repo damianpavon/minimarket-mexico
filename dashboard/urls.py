@@ -9,6 +9,8 @@ urlpatterns = [
     path('reports/sales/', views.sales_report_view, name='sales_report'),
     path('reports/inventory/', views.inventory_report_view, name='inventory_report'),
     path('reports/customers/', views.customers_report_view, name='customers_report'),
+    path('orders/', views.orders_view, name='orders'),
+    path('stock/', views.stock_view, name='stock'),
     # Product management URLs
     path('products/', views.product_list_view, name='product_list'),
     path('products/add/', views.product_add_view, name='product_add'),

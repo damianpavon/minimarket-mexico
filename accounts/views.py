@@ -2,15 +2,20 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.urls import reverse
 from django.contrib.auth.views import LoginView
 from .forms import UserRegistrationForm
 
 class CustomLoginView(LoginView):
     template_name = 'accounts/login.html'
 
+    def get_success_url(self):
+        if self.request.user.role in ['admin', 'employee']:
+            return reverse('dashboard:dashboard')
+        return self.get_redirect_url() or reverse('products:home')
+
     def form_valid(self, form):
         user = form.get_user()
-        login(self.request, user)
         messages.success(self.request, f'¡Bienvenido, {user.get_full_name()}!')
         return super().form_valid(form)
 

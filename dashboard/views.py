@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, F
 from django.utils import timezone
 from datetime import timedelta
 from products.models import Product, Category, Brand
@@ -265,3 +265,31 @@ def category_delete_view(request, pk):
         'category': category,
     }
     return render(request, 'dashboard/category_confirm_delete.html', context)
+
+@login_required
+@user_passes_test(is_admin_or_employee)
+def stock_view(request):
+    if request.method == 'POST':
+        pk, value = request.POST.get('pk', ''), request.POST.get('stock', '')
+        if pk.isdigit() and value.isdigit():
+            Product.objects.filter(pk=pk).update(stock=int(value))
+            messages.success(request, 'Stock actualizado.')
+        return redirect('dashboard:stock')
+    return render(request, 'dashboard/stock.html', {'products': Product.objects.order_by('stock', 'name')})
+
+@login_required
+@user_passes_test(is_admin_or_employee)
+def orders_view(request):
+    if request.method == 'POST':
+        order = get_object_or_404(Order, pk=request.POST.get('pk'))
+        status = request.POST.get('status')
+        if status in dict(Order.STATUS_CHOICES) and order.status != status:
+            if status == 'cancelled' and order.status != 'cancelled':
+                for item in order.items.select_related('product'):
+                    Product.objects.filter(pk=item.product_id).update(stock=F('stock') + item.quantity)
+            order.status = status
+            order.save()
+            messages.success(request, f'Pedido #{order.id} actualizado.')
+        return redirect('dashboard:orders')
+    orders = Order.objects.select_related('user').prefetch_related('items__product').order_by('-created_at')
+    return render(request, 'dashboard/orders.html', {'orders': orders, 'statuses': Order.STATUS_CHOICES})

@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, DetailView, UpdateView
 from django.urls import reverse
+from django.db import transaction
+from products.models import Product
 from cart.models import Cart
 from .models import Order, OrderItem, ShippingAddress, PaymentMethod
 from .forms import ShippingAddressForm, PaymentMethodForm
@@ -21,69 +23,35 @@ def order_detail_view(request, pk):
 @login_required
 def checkout_view(request):
     cart = get_object_or_404(Cart, user=request.user)
-
     if not cart.items.exists():
         messages.warning(request, 'Tu carrito está vacío')
         return redirect('cart:cart_detail')
-
-    shipping_addresses = ShippingAddress.objects.filter(user=request.user)
-    payment_methods = PaymentMethod.objects.filter(user=request.user)
-
     if request.method == 'POST':
-        shipping_address_id = request.POST.get('shipping_address')
-        payment_method_id = request.POST.get('payment_method')
-        delivery_type = request.POST.get('delivery_type', 'delivery')
-
-        if not shipping_address_id or not payment_method_id:
-            messages.error(request, 'Selecciona una dirección de envío y método de pago')
+        delivery_type = 'delivery' if request.POST.get('delivery_type') == 'delivery' else 'pickup'
+        address = request.POST.get('address', '').strip()
+        if delivery_type == 'delivery' and not address:
+            messages.error(request, 'Escribe la dirección de despacho')
             return redirect('orders:checkout')
-
-        shipping_address = get_object_or_404(ShippingAddress, id=shipping_address_id, user=request.user)
-        payment_method = get_object_or_404(PaymentMethod, id=payment_method_id, user=request.user)
-
-        # Crear pedido
-        order = Order.objects.create(
-            user=request.user,
-            shipping_address=shipping_address,
-            payment_method=payment_method,
-            delivery_type=delivery_type,
-            status='pending'
-        )
-
-        # Crear items del pedido y reducir stock
-        for cart_item in cart.items.all():
-            if cart_item.quantity > cart_item.product.stock:
-                messages.error(request, f'No hay suficiente stock de {cart_item.product.name}')
-                order.delete()
-                return redirect('cart:cart_detail')
-
-            OrderItem.objects.create(
-                order=order,
-                product=cart_item.product,
-                quantity=cart_item.quantity,
-                unit_price=cart_item.product.discounted_price
-            )
-
-            # Reducir stock
-            cart_item.product.stock -= cart_item.quantity
-            cart_item.product.save()
-
-        # Calcular totales
-        order.calculate_totals()
-        order.save()
-
-        # Vaciar carrito
-        cart.items.all().delete()
-
-        messages.success(request, f'Pedido #{order.id} creado exitosamente')
+        try:
+            with transaction.atomic():
+                order = Order.objects.create(user=request.user, delivery_type=delivery_type,
+                                             notes=f'Dirección: {address}' if address else '', status='pending')
+                for item in cart.items.select_related('product'):
+                    product = Product.objects.select_for_update().get(pk=item.product_id)
+                    if item.quantity > product.stock:
+                        raise ValueError(f'No hay suficiente stock de {product.name}')
+                    OrderItem.objects.create(order=order, product=product, quantity=item.quantity,
+                                             unit_price=product.discounted_price)
+                    product.stock -= item.quantity
+                    product.save()
+                order.calculate_totals()
+                cart.items.all().delete()
+        except ValueError as e:
+            messages.error(request, str(e))
+            return redirect('cart:cart_detail')
+        messages.success(request, f'Pedido #{order.id} creado. Pagas al recibir o retirar.')
         return redirect('orders:order_detail', pk=order.pk)
-
-    context = {
-        'cart': cart,
-        'shipping_addresses': shipping_addresses,
-        'payment_methods': payment_methods,
-    }
-    return render(request, 'orders/checkout.html', context)
+    return render(request, 'orders/checkout.html', {'cart': cart})
 
 @login_required
 def create_order_view(request):

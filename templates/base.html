@@ -40,6 +40,8 @@
                             <li class="nav-item">
                                 <a class="nav-link" href="{% url 'dashboard:dashboard' %}">Dashboard</a>
                             </li>
+                            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:stock' %}">Stock</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:orders' %}">Pedidos clientes</a></li>
                         {% endif %}
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'orders:order_list' %}">Mis Pedidos</a>

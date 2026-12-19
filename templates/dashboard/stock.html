@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container my-4"><h2>Control de stock</h2>
+<div class="table-responsive"><table class="table align-middle">
+<tr><th>Producto</th><th>Categoría</th><th>Unidades</th></tr>
+{% for p in products %}<tr{% if p.stock <= 5 %} class="table-warning"{% endif %}><td>{{ p.name }}</td><td>{{ p.category }}</td>
+<td><form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="pk" value="{{ p.pk }}"><input type="number" min="0" name="stock" value="{{ p.stock }}" class="form-control" style="width:110px"><button class="btn btn-primary btn-sm">Guardar</button></form></td></tr>
+{% empty %}<tr><td colspan="3">Aún no hay productos.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

@@ -1,0 +1,27 @@
+name: minimarket
+services:
+  db:
+    image: mysql:8.4
+    restart: always
+    environment: {MYSQL_DATABASE: minimarket_db, MYSQL_ROOT_PASSWORD: "${DB_PASSWORD}"}
+    volumes: ["datos:/var/lib/mysql"]
+    healthcheck: {test: ["CMD-SHELL","mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD"], interval: 10s, retries: 20}
+  app:
+    build: .
+    restart: always
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: ${DB_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY}
+      DEBUG: "0"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS}
+      CSRF_ORIGINS: ${CSRF_ORIGINS}
+    volumes: ["media:/app/media"]
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    image: caddy:2-alpine
+    restart: always
+    command: caddy reverse-proxy --from ${DOMAIN:-:80} --to app:8000
+    ports: ["80:80","443:443"]
+    volumes: ["caddy:/data"]
+volumes: {datos: {}, media: {}, caddy: {}}
